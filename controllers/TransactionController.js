@@ -9,20 +9,47 @@ export const createTransaction = async (req, res) => {
     const t = await db.transaction(); // Menggunakan transaksi database agar aman (atomic)
     try {
         // Mengubah tangkapan body menjadi payment_method (string) dan paid_amount (angka nominal bayar)
-        const { payment_method, paid_amount, items, user_id } = req.body; 
+        const { payment_method, paid_amount, items } = req.body;
         // items format: [{ product_id: 1, quantity: 2 }, ...]
 
-        if (!items || items.length === 0) {
+        // Kasir diambil dari token login (req.user diisi authMiddleware),
+        // BUKAN dari body, supaya tidak bisa dipalsukan atas nama kasir lain.
+        const user_id = req.user.id;
+
+        if (!Array.isArray(items) || items.length === 0) {
             await t.rollback();
             return res.status(400).json({ success: false, message: "Keranjang kasir kosong!" });
         }
+
+        // Jumlah harus bilangan bulat positif. Tanpa cek ini, quantity -5
+        // justru MENAMBAH stok dan membuat total belanja jadi minus.
+        const jumlahTidakValid = items.some(
+            (item) => !Number.isInteger(item.quantity) || item.quantity <= 0
+        );
+        if (jumlahTidakValid) {
+            await t.rollback();
+            return res.status(400).json({ success: false, message: "Jumlah produk harus bilangan bulat lebih dari 0" });
+        }
+
+        // Urutkan berdasarkan product_id agar setiap checkout mengunci baris
+        // dengan urutan yang sama. Ini mencegah deadlock (dua transaksi saling
+        // menunggu kunci milik yang lain).
+        const sortedItems = [...items].sort((a, b) => a.product_id - b.product_id);
 
         let total_price = 0;
         const detailsData = [];
 
         // 1. Validasi stok dan hitung total harga
-        for (const item of items) {
-            const product = await Product.findByPk(item.product_id, { transaction: t });
+        for (const item of sortedItems) {
+            // lock: UPDATE = SELECT ... FOR UPDATE.
+            // Baris produk ini dikunci sampai commit/rollback, jadi checkout lain
+            // yang membeli produk yang sama harus MENUNGGU, lalu membaca stok
+            // yang sudah dikurangi. Tanpa kunci, dua checkout bersamaan bisa
+            // sama-sama membaca stok lama dan menjual barang yang sama dua kali.
+            const product = await Product.findByPk(item.product_id, {
+                transaction: t,
+                lock: t.LOCK.UPDATE,
+            });
 
             if (!product) {
                 await t.rollback();
@@ -71,7 +98,7 @@ export const createTransaction = async (req, res) => {
             total_price,
             paid_amount: nominalBayar,
             payment_method: payment_method || 'cash', // Menyimpan string 'cash', 'transfer', atau 'qris'
-            user_id: user_id || null
+            user_id
         }, { transaction: t });
 
         // 6. Simpan detail item ke tabel transaction_details
