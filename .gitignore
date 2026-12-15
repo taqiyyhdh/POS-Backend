@@ -1,2 +1,12 @@
 node_modules
 .env
+
+# Foto produk hasil upload user: data runtime, bukan kode.
+# Pakai "uploads/*" (bukan "uploads/") supaya pengecualian di bawah tetap bisa jalan.
+uploads/*
+
+# Gambar bawaan yang dipakai frontend (utils/imageHelper.js) tetap ikut di-commit
+!uploads/default-product.jpg
+!uploads/default-sembako.jpg
+!uploads/axis.jpg
+!uploads/telkomsel.jpg

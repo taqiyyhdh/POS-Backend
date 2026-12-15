@@ -1,6 +1,6 @@
 import { Transaction, TransactionDetail } from "../models/TransactionModel.js";
 import Product from "../models/ProductModel.js";
-import db from "../config/Database.js";
+import db from "../config/database.js";
 import User from "../models/User.js";
 import { Op } from "sequelize";
 

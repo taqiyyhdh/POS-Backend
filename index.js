@@ -7,7 +7,7 @@ import CategoryRoute from "./routes/CategoryRoute.js";
 import ProductRoute from "./routes/ProductRoute.js";
 import TransactionRoute from "./routes/TransactionRoute.js";
 import ReportRoute from "./routes/ReportRoute.js";
-import db from "./config/Database.js";
+import db from "./config/database.js";
 import "./models/User.js";
 import authRoute from "./routes/authRoute.js";
 import userRoute from "./routes/userRoute.js";
@@ -46,9 +46,6 @@ app.get("/", (req, res) => {
   });
 });
 
-//upload gambar
-app.use("/uploads", express.static("uploads"));
-// ROUTES
 // ROUTES
 app.use("/api/auth", authRoute);
 app.use("/api/users", userRoute);
