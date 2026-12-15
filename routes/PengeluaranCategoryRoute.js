@@ -8,8 +8,13 @@ import {
   updateKategori,
   deleteKategori,
 } from "../controllers/PengeluaranCategoryController.js";
+import authMiddleware from "../middleware/authMiddleware.js";
+import requireRole from "../middleware/roleMiddleware.js";
 
 const router = express.Router();
+
+// Kategori pengeluaran hanya untuk admin
+router.use(authMiddleware, requireRole("admin"));
 
 router.get("/", getKategori);
 router.get("/:id", getKategoriById);

@@ -9,8 +9,13 @@ import {
   deletePengeluaran,
   getLaporanPengeluaran,
 } from "../controllers/PengeluaranController.js";
+import authMiddleware from "../middleware/authMiddleware.js";
+import requireRole from "../middleware/roleMiddleware.js";
 
 const router = express.Router();
+
+// Data pengeluaran (uang keluar) hanya untuk admin
+router.use(authMiddleware, requireRole("admin"));
 
 // Route laporan harus diletakkan sebelum /:id
 router.get("/laporan", getLaporanPengeluaran);
