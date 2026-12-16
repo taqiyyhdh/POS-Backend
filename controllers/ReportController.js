@@ -1,7 +1,9 @@
 import { Transaction, TransactionDetail } from "../models/TransactionModel.js";
 import Product from "../models/ProductModel.js";
+import User from "../models/User.js";
 import { Op } from "sequelize";
-import { kirimError } from "../utils/kirimError.js";
+import { kirimError, ValidasiError } from "../utils/kirimError.js";
+import { tanggalValid, awalHariWIB, akhirHariWIB } from "../utils/waktu.js";
 
 // Laporan Keuangan & Penjualan dengan Filterisasi
 export const getFinancialReport = async (req, res) => {
@@ -11,19 +13,16 @@ export const getFinancialReport = async (req, res) => {
         // Kondisi filter
         let whereCondition = {};
 
-        // 1. Filter Rentang Tanggal (Format: YYYY-MM-DD)
-        if (start_date && end_date) {
-            whereCondition.createdAt = {
-                [Op.between]: [`${start_date} 00:00:00`, `${end_date} 23:59:59`]
-            };
-        } else if (start_date) {
-            whereCondition.createdAt = {
-                [Op.gte]: `${start_date} 00:00:00`
-            };
-        } else if (end_date) {
-            whereCondition.createdAt = {
-                [Op.lte]: `${end_date} 23:59:59`
-            };
+        // 1. Filter Rentang Tanggal (Format: YYYY-MM-DD, dibaca sebagai hari WIB)
+        for (const [nama, nilai] of [["start_date", start_date], ["end_date", end_date]]) {
+            if (nilai && !tanggalValid(nilai)) {
+                throw new ValidasiError(`${nama} harus berformat YYYY-MM-DD`);
+            }
+        }
+        if (start_date || end_date) {
+            whereCondition.createdAt = {};
+            if (start_date) whereCondition.createdAt[Op.gte] = awalHariWIB(start_date);
+            if (end_date) whereCondition.createdAt[Op.lte] = akhirHariWIB(end_date);
         }
 
         // 2. Filter Berdasarkan Kasir / User tertentu
@@ -35,6 +34,11 @@ export const getFinancialReport = async (req, res) => {
         const transactions = await Transaction.findAll({
             where: whereCondition,
             include: [
+                {
+                    model: User,
+                    as: 'user',
+                    attributes: ['name', 'username']
+                },
                 {
                     model: TransactionDetail,
                     as: 'details',
