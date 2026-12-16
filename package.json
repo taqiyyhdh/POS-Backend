@@ -5,7 +5,8 @@
   "main": "nodemon index.js",
   "scripts": {
     "dev": "nodemon index.js",
-    "start": "node index.js"
+    "start": "node index.js",
+    "buat-admin": "node scripts/buatAdmin.js"
   },
   "repository": {
     "type": "git",
