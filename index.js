@@ -57,6 +57,36 @@ app.use('/api', ReportRoute);
 app.use("/api/pengeluaran/kategori", PengeluaranCategory);
 app.use("/api/pengeluaran", PengeluaranRoute);
 
+// PENANGANAN ERROR TERAKHIR ("meja layanan pelanggan")
+// Menangkap error yang tidak sampai ke controller, misalnya JSON rusak,
+// gzip rusak, atau data terlalu besar saat dibaca express.json().
+// Tanpa ini, Express mengirim halaman error bawaan berisi stack trace
+// (alamat folder di server dan nama paket yang dipakai).
+// Wajib dipasang SETELAH semua rute dan wajib punya 4 parameter,
+// karena dari situlah Express mengenalinya sebagai penangan error.
+app.use((err, req, res, next) => {
+  // Respons sudah terlanjur dikirim sebagian: serahkan ke Express
+  if (res.headersSent) return next(err);
+
+  const status = err.status || err.statusCode || 500;
+
+  // 4xx = kiriman dari browser/pengguna yang salah, bukan error server
+  if (status >= 400 && status < 500) {
+    const message =
+      status === 413
+        ? "Data yang dikirim terlalu besar"
+        : "Format data request tidak valid";
+    return res.status(status).json({ success: false, message });
+  }
+
+  // Error lain: detail lengkap hanya di log server
+  console.error("Error tidak tertangani:", err);
+  return res.status(500).json({
+    success: false,
+    message: "Terjadi kesalahan pada server",
+  });
+});
+
 // DATABASE
 try {
   await db.authenticate();
