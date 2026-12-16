@@ -3,6 +3,7 @@ import Product from "../models/ProductModel.js";
 import db from "../config/database.js";
 import User from "../models/User.js";
 import { Op } from "sequelize";
+import { kirimError } from "../utils/kirimError.js";
 
 // Proses Transaksi Kasir (Checkout)
 export const createTransaction = async (req, res) => {
@@ -126,7 +127,7 @@ export const createTransaction = async (req, res) => {
 
     } catch (error) {
         await t.rollback();
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal memproses transaksi");
     }
 };
 
@@ -187,8 +188,7 @@ export const getTransactions = async (req, res) => {
             }
         });
     } catch (error) {
-        console.error("Error getTransactions:", error);
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal mengambil riwayat transaksi");
     }
 };
 
@@ -227,6 +227,6 @@ export const getTransactionById = async (req, res) => {
             data: transaction
         });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal mengambil detail transaksi");
     }
 };

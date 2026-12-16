@@ -1,4 +1,5 @@
 import Category from "../models/CategoryModel.js";
+import { kirimError } from "../utils/kirimError.js";
 
 // READ: Ambil seluruh kategori secara hierarki bertingkat (3 Level)
 export const getCategories = async (req, res) => {
@@ -20,7 +21,7 @@ export const getCategories = async (req, res) => {
         });
         res.status(200).json({ success: true, data: categories });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal mengambil kategori");
     }
 };
 
@@ -42,7 +43,7 @@ export const createCategory = async (req, res) => {
             data: newCategory
         });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal menambahkan kategori");
     }
 };
 
@@ -65,7 +66,7 @@ export const updateCategory = async (req, res) => {
 
         res.status(200).json({ success: true, message: "Kategori berhasil diperbarui" });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal memperbarui kategori");
     }
 };
 
@@ -80,6 +81,6 @@ export const deleteCategory = async (req, res) => {
         await Category.destroy({ where: { id } });
         res.status(200).json({ success: true, message: "Kategori berhasil dihapus" });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal menghapus kategori");
     }
 };

@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
+import { kirimError } from "../utils/kirimError.js";
 
 // ==========================================
 // GET SEMUA USER
@@ -18,12 +19,7 @@ export const getUsers = async (req, res) => {
       data: users,
     });
   } catch (error) {
-    console.error("GET USERS ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal mengambil data user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal mengambil data user");
   }
 };
 
@@ -52,12 +48,7 @@ export const getUserById = async (req, res) => {
       data: user,
     });
   } catch (error) {
-    console.error("GET USER ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal mengambil data user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal mengambil data user");
   }
 };
 
@@ -116,12 +107,7 @@ export const createUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("CREATE USER ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal menambahkan user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal menambahkan user");
   }
 };
 
@@ -207,12 +193,7 @@ export const updateUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("UPDATE USER ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal memperbarui user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal memperbarui user");
   }
 };
 
@@ -248,11 +229,6 @@ export const deleteUser = async (req, res) => {
       message: "User berhasil dihapus",
     });
   } catch (error) {
-    console.error("DELETE USER ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal menghapus user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal menghapus user");
   }
 };

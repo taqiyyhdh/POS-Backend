@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import Product from "../models/ProductModel.js";
 import Category from "../models/CategoryModel.js";
+import { kirimError } from "../utils/kirimError.js";
 
 // Helper untuk menghapus file foto fisik di folder uploads
 const hapusFile = (namaFile) => {
@@ -56,8 +57,7 @@ export const getProducts = async (req, res) => {
             }
         });
     } catch (error) {
-        console.error("Error getProducts:", error);
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal mengambil produk");
     }
 };
 
@@ -70,7 +70,7 @@ export const getProductById = async (req, res) => {
         if (!product) return res.status(404).json({ success: false, message: "Produk tidak ditemukan" });
         res.status(200).json({ success: true, message: "Berhasil mengambil detail produk", data: product });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal mengambil detail produk");
     }
 };
 
@@ -97,7 +97,7 @@ export const createProduct = async (req, res) => {
         res.status(201).json({ success: true, message: "Produk berhasil ditambahkan", data: newProduct });
     } catch (error) {
         hapusFile(image);
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal menambahkan produk");
     }
 };
 
@@ -132,7 +132,7 @@ export const updateProduct = async (req, res) => {
         res.status(200).json({ success: true, message: "Produk berhasil diperbarui" });
     } catch (error) {
         hapusFile(imageBaru);
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal memperbarui produk");
     }
 };
 
@@ -149,6 +149,6 @@ export const deleteProduct = async (req, res) => {
 
         res.status(200).json({ success: true, message: "Produk berhasil dihapus" });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal menghapus produk");
     }
 };

@@ -1,6 +1,7 @@
 //Kelompok2-Backend\controllers\PengeluaranCategoryController.js
 import PengeluaranCategory from "../models/PengeluaranCategoryModel.js";
 import Pengeluaran from "../models/PengeluaranModel.js";
+import { kirimError } from "../utils/kirimError.js";
 
 export const getKategori = async (req, res) => {
   try {
@@ -10,10 +11,7 @@ export const getKategori = async (req, res) => {
 
     res.json({ message: "Kategori berhasil diambil", data });
   } catch (error) {
-    res.status(500).json({
-      message: "Gagal mengambil kategori",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal mengambil kategori");
   }
 };
 
@@ -29,10 +27,7 @@ export const getKategoriById = async (req, res) => {
 
     res.json({ data });
   } catch (error) {
-    res.status(500).json({
-      message: "Gagal mengambil kategori",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal mengambil kategori");
   }
 };
 
@@ -67,12 +62,7 @@ export const createKategori = async (req, res) => {
       data,
     });
   } catch (error) {
-    console.error("Gagal menambahkan kategori:", error);
-
-    return res.status(500).json({
-      message: "Gagal menambahkan kategori",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal menambahkan kategori");
   }
 };
 
@@ -114,10 +104,7 @@ export const updateKategori = async (req, res) => {
       data,
     });
   } catch (error) {
-    res.status(500).json({
-      message: "Gagal memperbarui kategori",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal memperbarui kategori");
   }
 };
 
@@ -146,9 +133,6 @@ export const deleteKategori = async (req, res) => {
 
     res.json({ message: "Kategori berhasil dihapus" });
   } catch (error) {
-    res.status(500).json({
-      message: "Gagal menghapus kategori",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal menghapus kategori");
   }
 };
