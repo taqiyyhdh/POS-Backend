@@ -1,5 +1,13 @@
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
+import { kirimError } from "../utils/kirimError.js";
+
+// Role yang boleh disimpan. Harus sama dengan pilihan di form user frontend
+// dan dengan role yang dikenali saat login (authController).
+const ROLE_VALID = ["admin", "kasir"];
+
+const normalisasiRole = (role) =>
+  typeof role === "string" ? role.trim().toLowerCase() : "";
 
 // ==========================================
 // GET SEMUA USER
@@ -18,12 +26,7 @@ export const getUsers = async (req, res) => {
       data: users,
     });
   } catch (error) {
-    console.error("GET USERS ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal mengambil data user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal mengambil data user");
   }
 };
 
@@ -52,12 +55,7 @@ export const getUserById = async (req, res) => {
       data: user,
     });
   } catch (error) {
-    console.error("GET USER ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal mengambil data user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal mengambil data user");
   }
 };
 
@@ -82,6 +80,15 @@ export const createUser = async (req, res) => {
       });
     }
 
+    // Validasi role: hanya admin atau kasir
+    const roleBaru = normalisasiRole(role);
+
+    if (!ROLE_VALID.includes(roleBaru)) {
+      return res.status(400).json({
+        message: "Role harus admin atau kasir",
+      });
+    }
+
     // Cek username
     const existingUser = await User.findOne({
       where: {
@@ -103,7 +110,7 @@ export const createUser = async (req, res) => {
       name: name.trim(),
       username: username.trim(),
       password: hashedPassword, // Simpan password yang sudah di-hash
-      role: role.trim().toLowerCase(),
+      role: roleBaru,
     });
 
     res.status(201).json({
@@ -116,12 +123,7 @@ export const createUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("CREATE USER ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal menambahkan user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal menambahkan user");
   }
 };
 
@@ -146,6 +148,32 @@ export const updateUser = async (req, res) => {
       return res.status(404).json({
         message: "User tidak ditemukan",
       });
+    }
+
+    // ======================================
+    // CEK ROLE (sebelum ada data yang diubah)
+    // ======================================
+    // Form edit di frontend selalu mengirim role, jadi role yang SAMA
+    // dengan sekarang dianggap "tidak berubah" dan dibiarkan.
+    const roleBaru = normalisasiRole(role);
+    const roleBerubah = roleBaru !== "" && roleBaru !== normalisasiRole(user.role);
+
+    if (roleBerubah) {
+      if (!ROLE_VALID.includes(roleBaru)) {
+        return res.status(400).json({
+          message: "Role harus admin atau kasir",
+        });
+      }
+
+      // Admin tidak boleh mengubah role akunnya sendiri.
+      // Bersama larangan menghapus akun sendiri (deleteUser), ini menjamin
+      // admin terakhir tidak bisa hilang: hanya admin yang bisa memanggil
+      // API ini, jadi kalau admin tinggal satu, pemanggilnya pasti dia sendiri.
+      if (Number(req.user.id) === Number(user.id)) {
+        return res.status(400).json({
+          message: "Anda tidak dapat mengubah role akun sendiri",
+        });
+      }
     }
 
     // ======================================
@@ -191,8 +219,8 @@ export const updateUser = async (req, res) => {
     // ======================================
     // UPDATE ROLE
     // ======================================
-    if (role) {
-      user.role = role.trim().toLowerCase();
+    if (roleBerubah) {
+      user.role = roleBaru;
     }
 
     await user.save();
@@ -207,12 +235,7 @@ export const updateUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("UPDATE USER ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal memperbarui user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal memperbarui user");
   }
 };
 
@@ -248,11 +271,6 @@ export const deleteUser = async (req, res) => {
       message: "User berhasil dihapus",
     });
   } catch (error) {
-    console.error("DELETE USER ERROR:", error);
-
-    res.status(500).json({
-      message: "Gagal menghapus user",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal menghapus user");
   }
 };

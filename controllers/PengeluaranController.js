@@ -2,6 +2,7 @@
 import { Op } from "sequelize";
 import Pengeluaran from "../models/PengeluaranModel.js";
 import PengeluaranCategory from "../models/PengeluaranCategoryModel.js";
+import { kirimError, ValidasiError } from "../utils/kirimError.js";
 
 const metodeValid = ["tunai", "transfer", "qris"];
 
@@ -66,16 +67,16 @@ const filterTanggal = (query) => {
   const where = {};
 
   if (tanggal_mulai && !validasiTanggal(tanggal_mulai)) {
-    throw new Error("tanggal_mulai tidak valid");
+    throw new ValidasiError("tanggal_mulai tidak valid");
   }
 
   if (tanggal_akhir && !validasiTanggal(tanggal_akhir)) {
-    throw new Error("tanggal_akhir tidak valid");
+    throw new ValidasiError("tanggal_akhir tidak valid");
   }
 
   if (tanggal_mulai && tanggal_akhir &&
       tanggal_mulai > tanggal_akhir) {
-    throw new Error("tanggal_mulai tidak boleh melewati tanggal_akhir");
+    throw new ValidasiError("tanggal_mulai tidak boleh melewati tanggal_akhir");
   }
 
   if (tanggal_mulai || tanggal_akhir) {
@@ -89,7 +90,7 @@ const filterTanggal = (query) => {
     const id = Number(query.kategori_id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      throw new Error("kategori_id tidak valid");
+      throw new ValidasiError("kategori_id tidak valid");
     }
 
     where.kategori_id = id;
@@ -111,9 +112,7 @@ export const getPengeluaran = async (req, res) => {
 
     res.json({ message: "Data pengeluaran berhasil diambil", data });
   } catch (error) {
-    res.status(400).json({
-      message: error.message || "Gagal mengambil pengeluaran",
-    });
+    return kirimError(res, error, "Gagal mengambil pengeluaran");
   }
 };
 
@@ -132,10 +131,7 @@ export const getPengeluaranById = async (req, res) => {
 
     res.json({ data });
   } catch (error) {
-    res.status(500).json({
-      message: "Gagal mengambil pengeluaran",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal mengambil pengeluaran");
   }
 };
 
@@ -175,10 +171,7 @@ export const createPengeluaran = async (req, res) => {
       data: hasil,
     });
   } catch (error) {
-    res.status(500).json({
-      message: "Gagal menambahkan pengeluaran",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal menambahkan pengeluaran");
   }
 };
 
@@ -245,10 +238,7 @@ export const updatePengeluaran = async (req, res) => {
       data: hasil,
     });
   } catch (error) {
-    res.status(500).json({
-      message: "Gagal memperbarui pengeluaran",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal memperbarui pengeluaran");
   }
 };
 
@@ -267,10 +257,7 @@ export const deletePengeluaran = async (req, res) => {
 
     res.json({ message: "Pengeluaran berhasil dihapus" });
   } catch (error) {
-    res.status(500).json({
-      message: "Gagal menghapus pengeluaran",
-      error: error.message,
-    });
+    return kirimError(res, error, "Gagal menghapus pengeluaran");
   }
 };
 
@@ -314,8 +301,6 @@ export const getLaporanPengeluaran = async (req, res) => {
       data,
     });
   } catch (error) {
-    res.status(400).json({
-      message: error.message || "Gagal membuat laporan",
-    });
+    return kirimError(res, error, "Gagal membuat laporan");
   }
 };

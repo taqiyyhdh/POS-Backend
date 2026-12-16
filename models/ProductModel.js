@@ -1,5 +1,5 @@
 import { Sequelize, DataTypes } from "sequelize";
-import db from "../config/Database.js";
+import db from "../config/database.js";
 import Category from "./CategoryModel.js";
 
 const Product = db.define('products', {

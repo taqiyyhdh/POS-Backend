@@ -1,49 +1,30 @@
 import jwt from "jsonwebtoken";
-import bcrypt from "bcryptjs"; 
+import bcrypt from "bcryptjs";
 import User from "../models/User.js";
+
+// Catatan keamanan:
+// Jangan pernah menulis req.body, password, atau data user (termasuk hash
+// password) ke log. Log server bisa dibaca orang lain (teman satu server,
+// layanan hosting, file log yang ter-upload), jadi isinya harus aman.
 
 export const login = async (req, res) => {
   try {
     // ==========================================
-    // CEK REQUEST
-    // ==========================================
-
-    console.log("\n=================================");
-    console.log("LOGIN REQUEST");
-    console.log("BODY:", req.body);
-    console.log("=================================");
-
-    // ==========================================
-    // AMBIL DATA LOGIN
+    // AMBIL & VALIDASI DATA LOGIN
     // ==========================================
 
     const { username, password } = req.body || {};
 
-    console.log("Username:", username);
-
-    // ==========================================
-    // VALIDASI INPUT
-    // ==========================================
-
-    if (!username || !password) {
+    if (
+      typeof username !== "string" ||
+      typeof password !== "string" ||
+      !username.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         message: "Username dan password wajib diisi",
       });
     }
-
-    // ==========================================
-    // CEK SEMUA USER
-    // DEBUG SEMENTARA
-    // ==========================================
-
-    const semuaUser = await User.findAll({
-      attributes: ["id", "name", "username", "role"],
-    });
-
-    console.log(
-      "USER YANG TERBACA BACKEND:",
-      semuaUser.map((u) => u.toJSON())
-    );
 
     // ==========================================
     // CARI USER BERDASARKAN USERNAME
@@ -55,55 +36,29 @@ export const login = async (req, res) => {
       },
     });
 
-    console.log(
-      "USER DATABASE:",
-      user?.toJSON()
-    );
-
-    // ==========================================
-    // USER TIDAK DITEMUKAN
-    // ==========================================
-
-    if (!user) {
-      console.log("USER TIDAK DITEMUKAN");
-
-      return res.status(401).json({
-        message: "Username atau password salah",
-      });
-    }
-
     // ==========================================
     // CEK PASSWORD MENGGUNAKAN BCRYPT.COMPARE
     // ==========================================
 
-    const isPasswordValid = await bcrypt.compare(password, user.password);
+    // Pesan sengaja dibuat sama untuk "user tidak ada" dan "password salah",
+    // supaya penyerang tidak bisa menebak username mana yang terdaftar.
+    const isPasswordValid = user
+      ? await bcrypt.compare(password, user.password)
+      : false;
 
     if (!isPasswordValid) {
-      console.log("PASSWORD SALAH");
-
       return res.status(401).json({
         message: "Username atau password salah",
       });
     }
 
-    console.log("PASSWORD BENAR");
-
     // ==========================================
-    // CEK ROLE DATABASE
+    // TENTUKAN ROLE FRONTEND
     // ==========================================
 
     const databaseRole = String(user.role)
       .trim()
       .toLowerCase();
-
-    console.log(
-      "ROLE DATABASE:",
-      databaseRole
-    );
-
-    // ==========================================
-    // TENTUKAN ROLE FRONTEND
-    // ==========================================
 
     let frontendRole = null;
 
@@ -117,25 +72,20 @@ export const login = async (req, res) => {
 
     // KASIR (sebelumnya "user")
     if (
-      databaseRole === "kasir" || 
+      databaseRole === "kasir" ||
       databaseRole === "user" // (Opsional: jaga-jaga kalau masih ada data lama)
     ) {
       frontendRole = "kasir";
     }
-
-    console.log(
-      "ROLE FRONTEND:",
-      frontendRole
-    );
 
     // ==========================================
     // ROLE TIDAK DIKENALI
     // ==========================================
 
     if (!frontendRole) {
-      console.log(
-        "ROLE TIDAK DIKENALI:",
-        databaseRole
+      // Aman dicatat: hanya id dan nama role, tanpa data rahasia
+      console.warn(
+        `Login ditolak: user id ${user.id} punya role tidak dikenali "${databaseRole}"`
       );
 
       return res.status(403).json({
@@ -148,9 +98,7 @@ export const login = async (req, res) => {
     // ==========================================
 
     if (!process.env.JWT_SECRET) {
-      console.error(
-        "JWT_SECRET TIDAK DITEMUKAN DI .env"
-      );
+      console.error("JWT_SECRET tidak ditemukan di .env");
 
       return res.status(500).json({
         message:
@@ -172,29 +120,9 @@ export const login = async (req, res) => {
       },
       process.env.JWT_SECRET,
       {
-        expiresIn: "1d",
+        // Lama token berlaku, contoh: "1d" (1 hari), "8h" (8 jam)
+        expiresIn: process.env.JWT_EXPIRES_IN || "1d",
       }
-    );
-
-    console.log(
-      "JWT BERHASIL DIBUAT"
-    );
-
-    // ==========================================
-    // DATA USER UNTUK FRONTEND
-    // ==========================================
-
-    const userData = {
-      id: user.id,
-      name: user.name,
-      username: user.username,
-      role: databaseRole,
-      frontendRole: frontendRole,
-    };
-
-    console.log(
-      "USER RESPONSE:",
-      userData
     );
 
     // ==========================================
@@ -204,43 +132,18 @@ export const login = async (req, res) => {
     return res.status(200).json({
       message: "Login berhasil",
       token,
-      user: userData,
+      user: {
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        role: databaseRole,
+        frontendRole: frontendRole,
+      },
     });
 
   } catch (error) {
-    // ==========================================
-    // ERROR SERVER
-    // ==========================================
-
-    console.error(
-      "\n================================="
-    );
-
-    console.error(
-      "LOGIN ERROR"
-    );
-
-    console.error(
-      "MESSAGE:",
-      error.message
-    );
-
-    console.error(
-      "NAME:",
-      error.name
-    );
-
-    console.error(
-      "STACK:"
-    );
-
-    console.error(
-      error.stack
-    );
-
-    console.error(
-      "=================================\n"
-    );
+    // Detail error cukup dicatat di server (tidak berisi password)
+    console.error("LOGIN ERROR:", error);
 
     return res.status(500).json({
       message:

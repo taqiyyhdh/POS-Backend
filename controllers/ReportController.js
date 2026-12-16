@@ -1,6 +1,7 @@
 import { Transaction, TransactionDetail } from "../models/TransactionModel.js";
 import Product from "../models/ProductModel.js";
 import { Op } from "sequelize";
+import { kirimError } from "../utils/kirimError.js";
 
 // Laporan Keuangan & Penjualan dengan Filterisasi
 export const getFinancialReport = async (req, res) => {
@@ -79,6 +80,6 @@ export const getFinancialReport = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal membuat laporan keuangan");
     }
 };

@@ -40,13 +40,17 @@ CREATE TABLE IF NOT EXISTS users (
 
 
 -- ==========================================================
--- 2. MEMASUKKAN DATA USERS (LOGIN)
+-- 2. MEMBUAT USER (LOGIN)
 -- ==========================================================
 
-INSERT INTO users (id, name, username, password, role) VALUES 
-(1, 'abc1', 'abc1', '12345', 'owner'),
-(2, 'abc2', 'abc2', '12345', 'admin'),
-(3, 'abc3', 'abc3', '12345', 'user');
+-- JANGAN INSERT user langsung lewat SQL/phpMyAdmin dengan password
+-- teks biasa (mis. '12345'). Password disimpan sebagai hash bcrypt,
+-- jadi user seperti itu tidak akan pernah bisa login.
+--
+-- Admin pertama: jalankan dari folder backend
+--     npm run buat-admin
+-- lalu login dengan akun itu. User lain (admin/kasir) ditambahkan
+-- lewat menu "Kelola User" di aplikasi. Role yang valid: admin, kasir.
 
 
 -- ==========================================================

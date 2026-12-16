@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import Product from "../models/ProductModel.js";
 import Category from "../models/CategoryModel.js";
+import { kirimError, ValidasiError } from "../utils/kirimError.js";
 
 // Helper untuk menghapus file foto fisik di folder uploads
 const hapusFile = (namaFile) => {
@@ -11,6 +12,72 @@ const hapusFile = (namaFile) => {
     if (fs.existsSync(filePath)) {
         fs.unlink(filePath, () => {});
     }
+};
+
+// Batas kolom INTEGER di MySQL
+const INT_MAKS = 2147483647;
+
+// Ubah nilai dari form menjadi bilangan bulat.
+// Data dari FormData selalu berupa teks ("15000"), jadi dicek dengan pola
+// angka. Hasilnya null kalau bukan bilangan bulat ("abc", "1.5", "") atau
+// terlalu besar untuk kolom database.
+const angkaBulat = (nilai) => {
+    const teks = String(nilai ?? "").trim();
+    if (!/^-?\d+$/.test(teks)) return null;
+    const angka = Number(teks);
+    return Math.abs(angka) <= INT_MAKS ? angka : null;
+};
+
+const diisi = (nilai) => nilai !== undefined && nilai !== null && String(nilai).trim() !== "";
+
+// Baca dan validasi field produk dari body request.
+// - Tambah produk (wajibSemua = true): semua field wajib ada.
+// - Edit produk (wajibSemua = false): field yang kosong/tidak dikirim
+//   dilewati, jadi nilai lamanya tetap dipakai.
+// Kalau ada yang salah, lempar ValidasiError -> dijawab 400 oleh kirimError.
+const bacaDataProduk = async (body, wajibSemua) => {
+    const data = {};
+
+    if (diisi(body.product_name)) {
+        data.product_name = String(body.product_name).trim();
+    } else if (wajibSemua) {
+        throw new ValidasiError("Nama produk wajib diisi");
+    }
+
+    const aturanAngka = [
+        // [field, label, nilai minimal]
+        ["purchase_price", "Harga beli", 1],
+        ["selling_price", "Harga jual", 1],
+        ["stock", "Stok", 0],
+    ];
+
+    for (const [field, label, minimal] of aturanAngka) {
+        if (!diisi(body[field])) {
+            if (wajibSemua) throw new ValidasiError(`${label} wajib diisi`);
+            continue;
+        }
+
+        const angka = angkaBulat(body[field]);
+        if (angka === null || angka < minimal) {
+            throw new ValidasiError(
+                minimal === 0
+                    ? `${label} harus bilangan bulat 0 atau lebih`
+                    : `${label} harus bilangan bulat lebih dari 0`
+            );
+        }
+        data[field] = angka;
+    }
+
+    if (diisi(body.category_id)) {
+        const id = angkaBulat(body.category_id);
+        const kategori = id && id > 0 ? await Category.findByPk(id) : null;
+        if (!kategori) throw new ValidasiError("Kategori tidak ditemukan");
+        data.category_id = id;
+    } else if (wajibSemua) {
+        throw new ValidasiError("Kategori wajib dipilih");
+    }
+
+    return data;
 };
 
 // READ (Semua produk + Search + Filter Kategori + Pagination + Sorting)
@@ -56,8 +123,7 @@ export const getProducts = async (req, res) => {
             }
         });
     } catch (error) {
-        console.error("Error getProducts:", error);
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal mengambil produk");
     }
 };
 
@@ -70,7 +136,7 @@ export const getProductById = async (req, res) => {
         if (!product) return res.status(404).json({ success: false, message: "Produk tidak ditemukan" });
         res.status(200).json({ success: true, message: "Berhasil mengambil detail produk", data: product });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal mengambil detail produk");
     }
 };
 
@@ -78,26 +144,16 @@ export const getProductById = async (req, res) => {
 export const createProduct = async (req, res) => {
     const image = req.file ? req.file.filename : null;
     try {
-        const { product_name, purchase_price, selling_price, stock, category_id } = req.body;
-        
-        if (!product_name || !purchase_price || !selling_price || stock === undefined || !category_id) {
-            hapusFile(image); 
-            return res.status(400).json({ success: false, message: "Semua field wajib diisi!" });
-        }
+        // Kalau tidak valid, ValidasiError dilempar -> catch menghapus foto
+        // yang terlanjur ter-upload, lalu kirimError menjawab 400.
+        const dataProduk = await bacaDataProduk(req.body || {}, true);
 
-        const newProduct = await Product.create({ 
-            product_name, 
-            purchase_price: Number(purchase_price), 
-            selling_price: Number(selling_price), 
-            stock: Number(stock), 
-            category_id: Number(category_id),
-            image 
-        });
+        const newProduct = await Product.create({ ...dataProduk, image });
 
         res.status(201).json({ success: true, message: "Produk berhasil ditambahkan", data: newProduct });
     } catch (error) {
         hapusFile(image);
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal menambahkan produk");
     }
 };
 
@@ -111,18 +167,15 @@ export const updateProduct = async (req, res) => {
             return res.status(404).json({ success: false, message: "Produk tidak ditemukan" });
         }
 
-        const { product_name, purchase_price, selling_price, stock, category_id } = req.body;
+        // Hanya field yang diisi yang divalidasi & diubah; sisanya tetap.
+        const dataProduk = await bacaDataProduk(req.body || {}, false);
         const imageLama = product.image;
         const image = imageBaru || imageLama; // Menentukan gambar yang akan dipakai
 
-        await Product.update({
-            product_name: product_name || product.product_name,
-            purchase_price: purchase_price !== undefined ? Number(purchase_price) : product.purchase_price,
-            selling_price: selling_price !== undefined ? Number(selling_price) : product.selling_price,
-            stock: stock !== undefined ? Number(stock) : product.stock,
-            category_id: category_id ? Number(category_id) : product.category_id,
-            image, // <-- TAMBAHKAN BARIS INI AGAR GAMBAR TERKIRIM KE DATABASE
-        }, { where: { id: req.params.id } });
+        await Product.update(
+            { ...dataProduk, image },
+            { where: { id: req.params.id } }
+        );
 
         // Jika ada gambar baru, hapus gambar lama dari folder uploads
         if (imageBaru) {
@@ -132,7 +185,7 @@ export const updateProduct = async (req, res) => {
         res.status(200).json({ success: true, message: "Produk berhasil diperbarui" });
     } catch (error) {
         hapusFile(imageBaru);
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal memperbarui produk");
     }
 };
 
@@ -149,6 +202,6 @@ export const deleteProduct = async (req, res) => {
 
         res.status(200).json({ success: true, message: "Produk berhasil dihapus" });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        return kirimError(res, error, "Gagal menghapus produk");
     }
 };
