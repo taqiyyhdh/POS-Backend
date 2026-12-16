@@ -29,7 +29,8 @@ const __dirname = path.dirname(__filename);
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    // Alamat frontend yang boleh memanggil API ini (atur di .env saat deploy)
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
 
   })
 );

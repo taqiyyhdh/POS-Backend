@@ -120,7 +120,8 @@ export const login = async (req, res) => {
       },
       process.env.JWT_SECRET,
       {
-        expiresIn: "1d",
+        // Lama token berlaku, contoh: "1d" (1 hari), "8h" (8 jam)
+        expiresIn: process.env.JWT_EXPIRES_IN || "1d",
       }
     );
 
