@@ -96,6 +96,15 @@ export const getProducts = async (req, res) => {
         if (search) {
             filterCondition.product_name = { [Op.like]: `%${search}%` };
         }
+        // ?max_stock=5 -> hanya produk dengan stok <= 5 (untuk "Stok Menipis").
+        // Dashboard cukup membaca pagination.totalItems tanpa mengunduh semua produk.
+        if (diisi(req.query.max_stock)) {
+            const maxStock = angkaBulat(req.query.max_stock);
+            if (maxStock === null || maxStock < 0) {
+                throw new ValidasiError("max_stock harus bilangan bulat 0 atau lebih");
+            }
+            filterCondition.stock = { [Op.lte]: maxStock };
+        }
 
         const { count, rows } = await Product.findAndCountAll({
             where: filterCondition,
