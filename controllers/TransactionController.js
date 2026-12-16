@@ -3,7 +3,9 @@ import Product from "../models/ProductModel.js";
 import db from "../config/database.js";
 import User from "../models/User.js";
 import { Op } from "sequelize";
+import { randomUUID } from "node:crypto";
 import { kirimError } from "../utils/kirimError.js";
+import { tanggalWIBRingkas } from "../utils/waktu.js";
 
 // Proses Transaksi Kasir (Checkout)
 export const createTransaction = async (req, res) => {
@@ -90,17 +92,23 @@ export const createTransaction = async (req, res) => {
             return res.status(400).json({ success: false, message: "Uang pembayaran kurang dari total belanja!" });
         }
 
-        // 4. Buat nomor invoice otomatis
-        const invoice_no = `INV-${Date.now()}`;
-
-        // 5. Simpan ke tabel utama transactions (Kolom payment menyimpan string metode)
+        // 4. Simpan ke tabel utama transactions (Kolom payment menyimpan string metode)
+        // invoice_no wajib diisi dan unik, tetapi nomor final butuh id yang baru
+        // diberikan database setelah INSERT. Jadi isi dulu dengan nomor sementara acak.
         const newTransaction = await Transaction.create({
-            invoice_no,
+            invoice_no: `TMP-${randomUUID()}`,
             total_price,
             paid_amount: nominalBayar,
             payment_method: payment_method || 'cash', // Menyimpan string 'cash', 'transfer', atau 'qris'
             user_id
         }, { transaction: t });
+
+        // 5. Nomor invoice final dari id, contoh: INV-20261216-000123.
+        // Dulu memakai Date.now(): dua checkout di milidetik yang sama mendapat
+        // nomor kembar dan salah satunya gagal. id auto-increment tidak bisa kembar.
+        // Masih di transaksi yang sama, jadi nomor sementara tidak pernah terlihat.
+        const invoice_no = `INV-${tanggalWIBRingkas(newTransaction.createdAt)}-${String(newTransaction.id).padStart(6, "0")}`;
+        await newTransaction.update({ invoice_no }, { transaction: t });
 
         // 6. Simpan detail item ke tabel transaction_details
         for (const detail of detailsData) {
