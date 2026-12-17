@@ -30,6 +30,27 @@ const angkaBulat = (nilai) => {
 
 const diisi = (nilai) => nilai !== undefined && nilai !== null && String(nilai).trim() !== "";
 
+// Kumpulkan id kategori beserta seluruh turunannya (subkategori, sub-subkategori).
+// Produk disimpan di subkategori, jadi filter "Sembako" harus ikut mencari
+// di Beras, Gula, dst. Diambil lapis demi lapis sampai tidak ada anak lagi.
+const idKategoriDanTurunan = async (idAwal) => {
+    const semua = [idAwal];
+    let lapisan = [idAwal];
+
+    while (lapisan.length > 0) {
+        const anak = await Category.findAll({
+            where: { parent_id: lapisan },
+            attributes: ['id'],
+            raw: true,
+        });
+        // Penjaga: abaikan id yang sudah terkumpul agar tidak berputar terus
+        lapisan = anak.map((c) => c.id).filter((id) => !semua.includes(id));
+        semua.push(...lapisan);
+    }
+
+    return semua;
+};
+
 // Baca dan validasi field produk dari body request.
 // - Tambah produk (wajibSemua = true): semua field wajib ada.
 // - Edit produk (wajibSemua = false): field yang kosong/tidak dikirim
@@ -90,8 +111,13 @@ export const getProducts = async (req, res) => {
         const { search, category_id, sort = "id", order = "DESC" } = req.query;
 
         let filterCondition = {};
-        if (category_id) {
-            filterCondition.category_id = category_id;
+        // ?category_id=9 -> produk di kategori 9 dan semua subkategorinya.
+        if (diisi(category_id)) {
+            const idKategori = angkaBulat(category_id);
+            if (idKategori === null || idKategori < 1) {
+                throw new ValidasiError("category_id harus bilangan bulat lebih dari 0");
+            }
+            filterCondition.category_id = { [Op.in]: await idKategoriDanTurunan(idKategori) };
         }
         if (search) {
             filterCondition.product_name = { [Op.like]: `%${search}%` };
